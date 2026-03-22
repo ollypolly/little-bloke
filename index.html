@@ -141,6 +141,35 @@
     from { opacity: 0.2; }
     to { opacity: 1; }
   }
+
+  .counter {
+    position: fixed;
+    bottom: 20px;
+    width: 100%;
+    text-align: center;
+    font-family: 'Comic Sans MS', cursive, sans-serif;
+    font-size: 18px;
+    color: #e94560;
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0.8;
+  }
+
+  .counter span {
+    font-size: 28px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+  }
+
+  .counter .bump {
+    display: inline-block;
+    transition: transform 0.15s ease;
+  }
+
+  .counter .bump.pop {
+    transform: scale(1.3);
+  }
 </style>
 </head>
 <body>
@@ -157,12 +186,49 @@
 </div>
 <div class="speech" id="speech"></div>
 
+<div class="counter">global jumps: <span class="bump" id="counter">...</span></div>
 <div class="ground"></div>
 
 <script>
 const bloke = document.getElementById('bloke');
 const speech = document.getElementById('speech');
 const stars = document.getElementById('stars');
+const counterEl = document.getElementById('counter');
+
+// === GLOBAL JUMP COUNTER ===
+// TODO: Replace this URL with your Val.town HTTP val URL
+const COUNTER_URL = 'https://ollypolly--742921a2259511f18cd942dde27851f2.web.val.run';
+
+let globalCount = 0;
+
+async function fetchCount() {
+  try {
+    const res = await fetch(COUNTER_URL);
+    const data = await res.json();
+    globalCount = data.count;
+    counterEl.textContent = globalCount.toLocaleString();
+  } catch {
+    counterEl.textContent = '???';
+  }
+}
+
+async function incrementCount() {
+  try {
+    const res = await fetch(COUNTER_URL, { method: 'POST' });
+    const data = await res.json();
+    globalCount = data.count;
+    counterEl.textContent = globalCount.toLocaleString();
+    // little pop animation
+    counterEl.classList.add('pop');
+    setTimeout(() => counterEl.classList.remove('pop'), 150);
+  } catch {
+    // offline jumps still count locally
+    globalCount++;
+    counterEl.textContent = globalCount.toLocaleString();
+  }
+}
+
+fetchCount();
 
 const noises = [
   'boing!', 'wheee!', 'hup!', 'yippee!', 'woo!', 'oi!', 'wahey!',
@@ -219,7 +285,7 @@ bloke.style.left = blokeX + 'px';
 bloke.style.bottom = '80px';
 bloke.style.transform = 'translateX(-50%)';
 
-function jumpToward(targetX, targetY) {
+function jumpToward(targetX, targetY, countIt = false) {
   if (audioCtx.state === 'suspended') audioCtx.resume();
 
   // change face
@@ -235,6 +301,7 @@ function jumpToward(targetX, targetY) {
   bloke.classList.add('jumping', 'airborne');
   makeNoise();
   showSpeech(blokeX, groundY - 100);
+  if (countIt) incrementCount();
 
   setTimeout(() => bloke.classList.remove('jumping'), 150);
 }
@@ -275,7 +342,7 @@ animate();
 
 // click to make him jump
 document.addEventListener('click', (e) => {
-  jumpToward(e.clientX, e.clientY);
+  jumpToward(e.clientX, e.clientY, true);
 });
 
 // he also just jumps on his own sometimes because he's a little bloke and that's what little blokes do
