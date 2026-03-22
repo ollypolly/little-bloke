@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Little Bloke Who Jumps About</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a2e;
+    overflow: hidden;
+    height: 100vh;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .ground {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 80px;
+    background: #16213e;
+    border-top: 3px solid #0f3460;
+  }
+
+  .bloke {
+    position: absolute;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 64px;
+    transition: none;
+    z-index: 10;
+  }
+
+  .bloke.jumping {
+    animation: none;
+  }
+
+  .bloke .body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+
+  .bloke .face {
+    font-size: 48px;
+    line-height: 1;
+  }
+
+  .bloke .legs {
+    display: flex;
+    gap: 8px;
+    font-size: 24px;
+    transition: transform 0.1s;
+  }
+
+  .bloke.jumping .legs {
+    transform: scaleY(0.5);
+  }
+
+  .bloke .shadow {
+    position: absolute;
+    bottom: -10px;
+    width: 40px;
+    height: 10px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 50%;
+    transition: transform 0.2s, opacity 0.2s;
+  }
+
+  .bloke.airborne .shadow {
+    transform: scale(1.5);
+    opacity: 0.1;
+  }
+
+  .speech {
+    position: absolute;
+    background: white;
+    border-radius: 20px;
+    padding: 8px 16px;
+    font-family: 'Comic Sans MS', cursive, sans-serif;
+    font-size: 18px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 20;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  }
+
+  .speech::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-top: 8px solid white;
+  }
+
+  .speech.visible {
+    opacity: 1;
+  }
+
+  .info {
+    position: fixed;
+    top: 20px;
+    width: 100%;
+    text-align: center;
+    color: #e94560;
+    font-family: 'Comic Sans MS', cursive, sans-serif;
+    font-size: 14px;
+    opacity: 0.7;
+  }
+
+  .stars {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: calc(100% - 80px);
+    pointer-events: none;
+  }
+
+  .star {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle 2s infinite alternate;
+  }
+
+  @keyframes twinkle {
+    from { opacity: 0.2; }
+    to { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+<div class="info">click anywhere to make the little bloke jump about</div>
+
+<div class="bloke" id="bloke">
+  <div class="body">
+    <div class="face">&#x1F600;</div>
+    <div class="legs">&#x1F9B6;&#x1F9B6;</div>
+  </div>
+  <div class="shadow"></div>
+</div>
+<div class="speech" id="speech"></div>
+
+<div class="ground"></div>
+
+<script>
+const bloke = document.getElementById('bloke');
+const speech = document.getElementById('speech');
+const stars = document.getElementById('stars');
+
+const noises = [
+  'boing!', 'wheee!', 'hup!', 'yippee!', 'woo!', 'oi!', 'wahey!',
+  'bonk!', 'nyoom!', 'bloop!', 'hehe!', 'woohoo!', 'oof!', 'yeet!',
+  'splonk!', 'doing!', 'pew!', 'zip!', 'honk!', 'blimey!',
+  'crikey!', 'ayo!', 'leggo!', 'weee!', 'bop!', 'nice!', 'wow!',
+  'gary!', 'NaN!', 'i am a bloke!'
+];
+
+const faces = ['😀', '😃', '😄', '😁', '😆', '🤪', '😎', '🥳', '🤩', '😤', '🫡', '🤠'];
+
+// audio context for making little bloke noises
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function makeNoise() {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  // random fun frequency
+  const baseFreq = 300 + Math.random() * 600;
+  osc.type = ['sine', 'square', 'triangle'][Math.floor(Math.random() * 3)];
+  osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq * (1.5 + Math.random()), audioCtx.currentTime + 0.1);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.5, audioCtx.currentTime + 0.25);
+
+  gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.3);
+}
+
+function showSpeech(x, y) {
+  const noise = noises[Math.floor(Math.random() * noises.length)];
+  speech.textContent = noise;
+  speech.style.left = (x - speech.offsetWidth / 2) + 'px';
+  speech.style.top = (y - 80) + 'px';
+  speech.classList.add('visible');
+  setTimeout(() => speech.classList.remove('visible'), 600);
+}
+
+let isJumping = false;
+let blokeX = window.innerWidth / 2;
+let blokeY = window.innerHeight - 80;
+let velX = 0;
+let velY = 0;
+const gravity = 0.6;
+const groundY = window.innerHeight - 80;
+
+bloke.style.left = blokeX + 'px';
+bloke.style.bottom = '80px';
+bloke.style.transform = 'translateX(-50%)';
+
+function jumpToward(targetX, targetY) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  // change face
+  bloke.querySelector('.face').textContent = faces[Math.floor(Math.random() * faces.length)];
+
+  const dx = targetX - blokeX;
+  const jumpPower = -12 - Math.random() * 6;
+
+  velX = dx * 0.03 + (Math.random() - 0.5) * 4;
+  velY = jumpPower;
+  isJumping = true;
+
+  bloke.classList.add('jumping', 'airborne');
+  makeNoise();
+  showSpeech(blokeX, groundY - 100);
+
+  setTimeout(() => bloke.classList.remove('jumping'), 150);
+}
+
+function animate() {
+  if (isJumping) {
+    velY += gravity;
+    blokeX += velX;
+    blokeY += velY;
+
+    // bounce off walls
+    if (blokeX < 30) { blokeX = 30; velX *= -0.8; }
+    if (blokeX > window.innerWidth - 30) { blokeX = window.innerWidth - 30; velX *= -0.8; }
+
+    // landed
+    if (blokeY >= groundY) {
+      blokeY = groundY;
+      velY = 0;
+      velX = 0;
+      isJumping = false;
+      bloke.classList.remove('airborne');
+
+      // little landing squish
+      bloke.style.transform = 'translateX(-50%) scaleY(0.8) scaleX(1.2)';
+      setTimeout(() => {
+        bloke.style.transform = 'translateX(-50%)';
+      }, 100);
+    }
+
+    bloke.style.left = blokeX + 'px';
+    bloke.style.bottom = (window.innerHeight - blokeY) + 'px';
+  }
+
+  requestAnimationFrame(animate);
+}
+
+animate();
+
+// click to make him jump
+document.addEventListener('click', (e) => {
+  jumpToward(e.clientX, e.clientY);
+});
+
+// he also just jumps on his own sometimes because he's a little bloke and that's what little blokes do
+setInterval(() => {
+  if (!isJumping && Math.random() < 0.3) {
+    jumpToward(
+      Math.random() * window.innerWidth,
+      Math.random() * window.innerHeight
+    );
+  }
+}, 2000);
+
+// make stars
+for (let i = 0; i < 80; i++) {
+  const star = document.createElement('div');
+  star.className = 'star';
+  star.style.left = Math.random() * 100 + '%';
+  star.style.top = Math.random() * 100 + '%';
+  star.style.animationDelay = Math.random() * 2 + 's';
+  star.style.animationDuration = (1 + Math.random() * 3) + 's';
+  stars.appendChild(star);
+}
+
+// resize handling
+window.addEventListener('resize', () => {
+  if (!isJumping) {
+    blokeY = window.innerHeight - 80;
+    bloke.style.bottom = '80px';
+  }
+});
+</script>
+
+</body>
+</html>
