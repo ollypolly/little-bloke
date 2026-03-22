@@ -1,8 +1,10 @@
 // Paste this into val.town as an HTTP val
-// It stores a global jump counter using Val.town's built-in blob storage
-// GET = read count, POST = increment count
+// Atomic jump counter using Val.town's built-in SQLite
 
-import { blob } from "https://esm.town/v/std/blob";
+import { sqlite } from "https://esm.town/v/std/sqlite";
+
+await sqlite.execute(`CREATE TABLE IF NOT EXISTS counter (id TEXT PRIMARY KEY, count INTEGER DEFAULT 0)`);
+await sqlite.execute(`INSERT OR IGNORE INTO counter VALUES ('jumps', 0)`);
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -15,13 +17,10 @@ export default async function(req: Request): Promise<Response> {
     return new Response(null, { headers: CORS });
   }
 
-  const key = "little-bloke-jumps";
-  let count: number = (await blob.getJSON(key)) ?? 0;
-
   if (req.method === "POST") {
-    count++;
-    await blob.setJSON(key, count);
+    await sqlite.execute(`UPDATE counter SET count = count + 1 WHERE id = 'jumps'`);
   }
 
-  return Response.json({ count }, { headers: CORS });
+  const rows = await sqlite.execute(`SELECT count FROM counter WHERE id = 'jumps'`);
+  return Response.json({ count: rows.rows[0][0] }, { headers: CORS });
 }
